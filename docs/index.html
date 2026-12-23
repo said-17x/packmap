@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://overpass-api.de https://overpass.private.coffee; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<title>packmap: a team map without internet</title>
+<meta name="description" content="See your team on one map with no internet. Positions and markers go straight from phone to phone.">
+<meta property="og:title" content="A team map that works without internet">
+<meta property="og:description" content="Positions and markers go straight from phone to phone. No server, no account.">
+<meta property="og:image" content="https://said-17x.github.io/packmap/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>packmap</h1>
+  <button type="button" id="linked" aria-live="polite">Only you</button>
+</header>
+<div id="map" aria-label="Team map"></div>
+<p id="toast" role="status" hidden></p>
+<nav aria-label="Actions">
+  <button type="button" id="mark">Marker</button>
+  <button type="button" id="me">Find me</button>
+  <button type="button" id="team">Team</button>
+  <button type="button" id="maps">Maps</button>
+</nav>
+<div id="placing" hidden><span>Move the map to the right spot.</span><button type="button" id="placeNo">Cancel</button><button type="button" id="placeYes" class="main">Put it here</button></div>
+<div id="cross" hidden aria-hidden="true"></div>
+
+<dialog id="hello" aria-labelledby="helloTitle">
+  <form method="dialog">
+    <h2 id="helloTitle">What should the team call you?</h2>
+    <input id="name" maxlength="40" required autocomplete="nickname" aria-labelledby="helloTitle">
+    <p>Your position only goes to phones you connect to yourself.</p>
+    <button class="main">Start</button>
+  </form>
+</dialog>
+
+<dialog id="teamBox" aria-labelledby="teamTitle">
+  <h2 id="teamTitle">Team</h2>
+  <ul id="people"></ul>
+  <button type="button" id="help" class="help">Tell the team I need help</button>
+  <h3>Connect a phone</h3>
+  <p>Both phones must be on the same Wi-Fi or hotspot. It does not need internet.</p>
+  <div class="row"><button type="button" id="invite" class="main">Invite</button><button type="button" id="join">Scan a code</button></div>
+  <h3>No shared Wi-Fi?</h3>
+  <p>Show your copy of the map as a code and let the others scan it. They get what you know right now.</p>
+  <button type="button" id="share">Show my copy</button>
+  <button type="button" class="close">Close</button>
+</dialog>
+
+<dialog id="codeBox" aria-labelledby="codeTitle">
+  <h2 id="codeTitle"></h2>
+  <canvas id="qr" role="img" aria-label="QR code"></canvas>
+  <p id="codeText"></p>
+  <button type="button" id="scanBack" class="main" hidden>Scan their code</button>
+  <button type="button" id="copy">Copy as text</button>
+  <button type="button" class="close">Close</button>
+</dialog>
+
+<dialog id="scanBox" aria-labelledby="scanTitle">
+  <h2 id="scanTitle">Scan a code</h2>
+  <video id="video" playsinline muted></video>
+  <p id="scanText" role="status">Point the camera at the other phone.</p>
+  <label for="typed">Or paste the code as text</label>
+  <div class="row field"><input id="typed" autocomplete="off" spellcheck="false"><button type="button" id="useTyped">Use</button></div>
+  <button type="button" class="close">Close</button>
+</dialog>
+
+<dialog id="markBox" aria-labelledby="markTitle">
+  <form method="dialog">
+    <h2 id="markTitle">New marker</h2>
+    <fieldset id="types"><legend>What is it?</legend></fieldset>
+    <label for="markName">Name or note</label>
+    <input id="markName" maxlength="40" autocomplete="off">
+    <button class="main" id="markNext">Choose the spot</button>
+    <button type="button" class="close">Cancel</button>
+  </form>
+</dialog>
+
+<dialog id="itemBox" aria-labelledby="itemTitle">
+  <h2 id="itemTitle"></h2>
+  <p id="itemWhere"></p>
+  <dl id="itemFacts"></dl>
+  <button type="button" id="itemRemove" class="help">Remove</button>
+  <button type="button" class="close">Close</button>
+</dialog>
+
+<dialog id="mapsBox" aria-labelledby="mapsTitle">
+  <h2 id="mapsTitle">Saved maps</h2>
+  <p>Save an area while you have internet. Connected phones get it from you.</p>
+  <ul id="mapList"></ul>
+  <button type="button" id="save" class="main">Save what the map shows now</button>
+  <p id="saveText" role="status"></p>
+  <button type="button" id="forget" class="help">Erase everything on this phone</button>
+  <button type="button" class="close">Close</button>
+</dialog>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "packmap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A shared team map that works with no internet: positions, markers and a saved street map, phone to phone.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node test/serve.mjs",
+    "test": "node --test \"test/*.test.js\"",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "jsqr": "^1.4.0",
+    "leaflet": "^1.9.4",
+    "qrcode-generator": "^2.0.4"
+  }
+}
