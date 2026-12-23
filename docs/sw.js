@@ -1,6 +1,6 @@
 // Keeps the page on this device, so that it opens without internet.
-const CACHE = 'packmap-1';
-const FILES = ['./', 'app.js', 'state.js', 'link.js', 'places.js', 'streets.js', 'style.css', 'icon.svg', 'manifest.webmanifest', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/qrcode.js', 'vendor/jsQR.js'];
+const CACHE = 'packmap-2';
+const FILES = ['./', 'app.js', 'state.js', 'link.js', 'places.js', 'streets.js', 'secret.js', 'relay.js', 'radio.js', 'style.css', 'icon.svg', 'manifest.webmanifest', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/qrcode.js', 'vendor/jsQR.js', 'vendor/secp256k1.js'];
 
 self.addEventListener('install', (event) => event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (event) => event.waitUntil(caches.keys().then((names) => Promise.all(names.filter((n) => n.startsWith('packmap-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));

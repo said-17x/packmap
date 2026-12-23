@@ -1,5 +1,8 @@
 import { Team, MARKERS, newId, shareCode, fromCode } from './state.js';
 import { Link } from './link.js';
+import { openSecret, newKey, goodKey, keyFrom, inviteLink } from './secret.js';
+import { Relay } from './relay.js';
+import { Radio, inApp } from './radio.js';
 import { distance, direction, compass, metres, grid } from './places.js';
 import { download, streetLayer, savedMaps, saveMap, removeMap, removeAllMaps, goodMap, MOST_KM } from './streets.js';
 
@@ -25,20 +28,75 @@ const team = new Team(read('packmap-team') ?? []);
 const links = new Set();
 const mine = () => team.items.get(me.id);
 
+/** What this phone tells others, most important first, in case not all of it fits. */
+const everything = () => { const rank = (i) => (i.gone ? 2 : i.kind === 'person' ? 0 : 1); return team.all().sort((a, b) => rank(a) - rank(b) || b.v - a.v); };
+
 /** Shows news, keeps it, and passes it on to every other phone. */
 function news(items, from) {
   if (!items.length) return;
   write('packmap-team', team.all());
+  const urgent = items.some((i) => i.kind !== 'person' || i.help || calling.has(i.id));
   for (const i of items) {
-    if (i.id === me.id || i.kind !== 'person') continue;
+    if (i.kind !== 'person') continue;
+    if (i.id === me.id) { if (i.help) calling.add(i.id); else calling.delete(i.id); continue; }
     if (i.help && !calling.has(i.id)) { calling.add(i.id); toast(`${i.name} needs help.`, true); alarm(); }
     if (!i.help) calling.delete(i.id);
   }
   draw();
   for (const link of links) if (link !== from) link.send({ items });
+  if (from !== 'relay') relay?.tell(urgent);
+  radio?.tell(urgent);
 }
 const calling = new Set(team.people().filter((p) => p.help).map((p) => p.id));
 const change = (item) => news(team.set(item));
+
+/* ---------- the shared key, and reaching the team without a shared Wi-Fi ---------- */
+
+let secret = null, relay = null;
+const HOME = 'https://said-17x.github.io/packmap/';
+const radio = inApp ? new Radio(me.id, everything, { items: (list) => news(team.merge(list), 'radio'), state: () => draw(), place: (lat, lon, acc) => found(lat, lon, acc) }) : null;
+
+function useInternet() {
+  const on = secret && read('packmap-net') !== false;
+  if (!on) { relay?.stop(); relay = null; }
+  else relay ??= new Relay(secret, everything, { items: (list) => news(team.merge(list), 'relay'), state: () => draw() });
+  draw();
+}
+async function setKey(key) {
+  relay?.stop();
+  relay = null;
+  secret = key ? await openSecret(key) : null;
+  if (key) write('packmap-key', key); else localStorage.removeItem('packmap-key');
+  useInternet();
+  await radio?.team(secret);
+}
+/** The old team's people must not end up on the new team's map. */
+function clearOthers() {
+  const self = mine();
+  team.items.clear();
+  calling.clear();
+  if (self) team.merge([{ ...self, help: false }]);
+  write('packmap-team', team.all());
+}
+async function joinTeam(key) {
+  if (key === secret?.key) return 'You are already in this team.';
+  if (secret) {
+    if (!confirm('Leave your team and join this one? The people and markers of your old team are removed from this phone.')) return 'You stayed in your team.';
+    for (const link of [...links]) link.close();
+    clearOthers();
+  }
+  await setKey(key);
+  stayAwake();
+  return 'You joined the team.';
+}
+/** An invitation opened as a link, for example by the phone's own camera. */
+function openInvitation() {
+  const key = keyFrom(location.href);
+  if (!key) return false;
+  history.replaceState(null, '', location.pathname); // so that it is not shared or bookmarked by accident
+  joinTeam(key).then(toast, () => toast('This browser is too old for team links.'));
+  return true;
+}
 
 let audio;
 addEventListener('pointerdown', () => { audio ??= new AudioContext(); audio.resume(); }, { once: true });
@@ -97,8 +155,9 @@ function draw() {
   }
   const self = mine();
   if (self?.acc > 15) circle.setLatLng([self.lat, self.lon]).setRadius(Math.min(self.acc, 3000)).addTo(map); else circle.remove();
-  $('linked').textContent = links.size ? `${links.size} phone${links.size > 1 ? 's' : ''} connected` : team.people().some((p) => p.id !== me.id) ? 'Not connected' : 'Only you';
-  $('linked').className = links.size ? 'on' : '';
+  const near = links.size + (radio?.near ?? 0), ways = [near && `${near} phone${near > 1 ? 's' : ''} connected`, relay?.open && 'online'].filter(Boolean).join(', ');
+  $('linked').textContent = ways ? ways[0].toUpperCase() + ways.slice(1) : secret ? 'No connection' : team.people().some((p) => p.id !== me.id) ? 'Not connected' : 'Only you';
+  $('linked').className = ways ? 'on' : '';
   if ($('teamBox').open) listPeople();
 }
 setInterval(draw, 20000);
@@ -113,15 +172,19 @@ function place(lat, lon, acc) {
   sent = Date.now();
   change({ ...old, id: me.id, kind: 'person', name: me.name, lat, lon, acc: Math.round(acc) });
 }
+function found(lat, lon, acc) {
+  place(lat, lon, acc);
+  if (follow) { map.setView([lat, lon], Math.max(map.getZoom(), 15)); follow = false; }
+}
 function find() {
-  if (!navigator.geolocation) return toast('This browser cannot find your position.');
+  if (!radio && !navigator.geolocation) return toast('This browser cannot find your position.');
   follow = true;
   if (mine() && watch !== null) map.setView([mine().lat, mine().lon], Math.max(map.getZoom(), 15));
   if (watch !== null) return;
   toast('Finding you.');
+  if (radio) { watch = 'app'; write('packmap-find', true); return radio.bridge.locate(); } // the app keeps finding you with the screen off
   watch = navigator.geolocation.watchPosition(({ coords }) => {
-    place(coords.latitude, coords.longitude, coords.accuracy);
-    if (follow) { map.setView([coords.latitude, coords.longitude], Math.max(map.getZoom(), 15)); follow = false; }
+    found(coords.latitude, coords.longitude, coords.accuracy);
   }, (error) => {
     if (error.code === 1) { navigator.geolocation.clearWatch(watch); watch = null; }
     toast(error.code === 1 ? 'The browser is not allowed to see your position. You can place yourself by hand from Marker.' : 'No position yet. GPS works best outside.');
@@ -179,6 +242,12 @@ function listPeople() {
     b.onclick = () => { $('teamBox').close(); map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15)); };
     return el('li', {}, b);
   }));
+  $('radio').hidden = !radio || !secret;
+  if (radio) $('radio').textContent = radio.problem || (radio.near ? `Bluetooth: ${radio.near} phone${radio.near > 1 ? 's' : ''} in range.` : 'Bluetooth: no team phone in range right now.');
+  $('radioFix').hidden = !radio?.problem || !secret;
+  $('netRow').hidden = $('leave').hidden = !secret;
+  $('net').checked = !!relay;
+  $('netText').textContent = relay?.open ? 'Connected. Everything is locked so that only your team can read it.' : relay ? 'No internet right now. It connects by itself when there is.' : 'Off.';
   $('help').setAttribute('aria-pressed', !!self?.help);
   $('help').textContent = self?.help ? 'Stop asking for help' : 'Tell the team I need help';
 }
@@ -190,6 +259,25 @@ $('help').onclick = () => {
   change(help ? rest : { ...rest, help: true });
   listPeople();
 };
+$('net').onchange = () => { write('packmap-net', $('net').checked); useInternet(); listPeople(); };
+$('radioFix').onclick = () => radio.bridge.fix();
+$('leave').onclick = async () => {
+  if (!confirm('Leave this team? Its people and markers are removed from this phone. They keep your last known place.')) return;
+  await setKey(null);
+  for (const link of [...links]) link.close();
+  clearOthers();
+  $('teamBox').close();
+  draw();
+  toast('You left the team.');
+};
+$('add').onclick = async () => {
+  try { if (!secret) await setKey(newKey()); } catch { return toast('This browser is too old for team links.'); }
+  $('teamBox').close();
+  showCode('Let them scan this', `Any phone camera can read it. Anyone who has this code can see the team, so show it only to people you trust.`, inviteLink(secret.key, inApp ? HOME : location.origin + location.pathname), false);
+  stayAwake();
+};
+
+if (inApp) $('how').textContent = 'They scan your code once. After that you find each other by Bluetooth when you are near, and over the internet when there is some.';
 
 /* ---------- connecting ---------- */
 
@@ -274,6 +362,12 @@ $('share').onclick = async () => {
 
 /** Handles any packmap code, scanned or pasted. Returns what went wrong, if anything. */
 async function useCode(text) {
+  const key = keyFrom(text);
+  if (key) {
+    try { toast(await joinTeam(key)); } catch { return 'This browser is too old for team links.'; }
+    $('scanBox').close();
+    return '';
+  }
   const code = await fromCode(text);
   if (!code) return 'That is not a packmap code.';
   try {
@@ -412,7 +506,9 @@ $('forget').onclick = async () => {
   if (!confirm('Erase your name, the team, markers and saved maps from this phone? This cannot be undone.')) return;
   for (const link of [...links]) link.close();
   await removeAllMaps().catch(() => {});
-  for (const key of ['packmap-me', 'packmap-team', 'packmap-view']) localStorage.removeItem(key);
+  relay?.stop();
+  radio?.bridge.off();
+  for (const key of ['packmap-me', 'packmap-team', 'packmap-view', 'packmap-key', 'packmap-net', 'packmap-find']) localStorage.removeItem(key);
   location.reload();
 };
 
@@ -420,7 +516,10 @@ $('forget').onclick = async () => {
 
 setInterval(() => { const self = mine(); for (const link of links) link.send(self && watch !== null ? { items: [self] } : { hello: 1 }); }, 15000); // keeps the connection open
 draw();
+addEventListener('hashchange', openInvitation);
+if (goodKey(read('packmap-key'))) setKey(read('packmap-key')).catch(() => {}).then(openInvitation); else openInvitation();
 savedMaps().then((all) => all.filter(goodMap).forEach(showMap)).catch(() => {});
+if (radio && me.name && read('packmap-find')) find(); // it was sharing before it was closed
 if (!me.name) {
   $('hello').showModal();
   $('hello').oncancel = (e) => e.preventDefault();
@@ -430,4 +529,4 @@ if (!me.name) {
     write('packmap-me', me);
   };
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!inApp && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

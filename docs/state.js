@@ -50,7 +50,7 @@ export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(9)),
 
 /* ---------- as a QR code ---------- */
 
-async function squeeze(bytes, Kind, limit = Infinity) {
+export async function squeeze(bytes, Kind, limit = Infinity) {
   const stream = new Blob([bytes]).stream().pipeThrough(new Kind('deflate-raw')), parts = [];
   let size = 0;
   for (const reader = stream.getReader(); ;) {

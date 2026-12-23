@@ -41,6 +41,12 @@ fieldset label { display: flex; align-items: center; gap: 10px; min-height: 48px
 fieldset label:has(:checked) { border-color: var(--ink); background: #f0f2f4; }
 fieldset legend { margin-bottom: 8px; }
 fieldset input { width: 18px; min-height: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--ink); }
+label.switch { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.switch input { width: 22px; min-height: 22px; height: 22px; flex: none; margin: 2px 0 0; accent-color: var(--ink); }
+.switch small { display: block; font-size: 15px; font-weight: 400; color: var(--soft); }
+details { border-top: 1px solid var(--line); }
+summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
+details > :not(summary) { width: 100%; margin-bottom: 12px; }
 ul { list-style: none; margin: 0; padding: 0; }
 #people:empty::before { content: "No one else yet."; color: var(--soft); }
 #people button, #mapList li { width: 100%; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; padding: 6px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }

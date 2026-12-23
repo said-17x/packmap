@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://overpass-api.de https://overpass.private.coffee; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://overpass-api.de https://overpass.private.coffee wss://nos.lol wss://relay.primal.net wss://nostr.mom; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>packmap: a team map without internet</title>
-<meta name="description" content="See your team on one map with no internet. Positions and markers go straight from phone to phone.">
+<meta name="description" content="See your team on one map, even with no signal. Positions and markers go from phone to phone, locked so that only your team can read them.">
 <meta property="og:title" content="A team map that works without internet">
-<meta property="og:description" content="Positions and markers go straight from phone to phone. No server, no account.">
+<meta property="og:description" content="Positions and markers go from phone to phone, locked so that only your team can read them. No account.">
 <meta property="og:image" content="https://said-17x.github.io/packmap/preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffffff">
@@ -36,7 +36,7 @@
   <form method="dialog">
     <h2 id="helloTitle">What should the team call you?</h2>
     <input id="name" maxlength="40" required autocomplete="nickname" aria-labelledby="helloTitle">
-    <p>Your position only goes to phones you connect to yourself.</p>
+    <p>Only people you invite can see your position.</p>
     <button class="main">Start</button>
   </form>
 </dialog>
@@ -45,12 +45,20 @@
   <h2 id="teamTitle">Team</h2>
   <ul id="people"></ul>
   <button type="button" id="help" class="help">Tell the team I need help</button>
-  <h3>Connect a phone</h3>
-  <p>Both phones must be on the same Wi-Fi or hotspot. It does not need internet.</p>
-  <div class="row"><button type="button" id="invite" class="main">Invite</button><button type="button" id="join">Scan a code</button></div>
-  <h3>No shared Wi-Fi?</h3>
-  <p>Show your copy of the map as a code and let the others scan it. They get what you know right now.</p>
-  <button type="button" id="share">Show my copy</button>
+  <h3>Add someone</h3>
+  <p id="how">They scan your code once. After that you see each other whenever you both have internet. With no signal at all you need the <a href="https://github.com/said-17x/packmap/releases" target="_blank" rel="noopener">Android app</a>.</p>
+  <div class="row"><button type="button" id="add" class="main">Invite</button><button type="button" id="join">Scan a code</button></div>
+  <p id="radio" role="status" hidden></p>
+  <button type="button" id="radioFix" hidden>Turn on Bluetooth</button>
+  <label class="switch" id="netRow" hidden><input type="checkbox" id="net"><span>Use the internet when there is some<small id="netText"></small></span></label>
+  <details id="wifi">
+    <summary>Other ways to share</summary>
+    <p>On the same Wi-Fi or hotspot, two phones can connect directly. It does not need internet, and passes saved maps on too.</p>
+    <button type="button" id="invite">Connect over Wi-Fi</button>
+    <p>Or show your copy of the map as a code. Whoever scans it gets what you know right now.</p>
+    <button type="button" id="share">Show my copy</button>
+    <button type="button" id="leave" class="help" hidden>Leave this team</button>
+  </details>
   <button type="button" class="close">Close</button>
 </dialog>
 

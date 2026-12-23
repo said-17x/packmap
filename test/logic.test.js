@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { schnorr } from '../docs/vendor/secp256k1.js';
+import { openSecret, newKey, goodKey, keyFrom, inviteLink } from '../docs/secret.js';
+import { parcel } from '../docs/relay.js';
+import { digest } from '../docs/radio.js';
 import { distance, direction, compass, metres, grid } from '../docs/places.js';
 import { Team, clean, toCode, fromCode, shareCode, newId } from '../docs/state.js';
 import { shorten, lengthen } from '../docs/link.js';
@@ -107,4 +112,44 @@ test('finds which side of a coastline is sea', () => {
   assert.deepEqual([wet(island, 5, 5), wet(island, 1, 1), wet(island, 9, 5)], [false, true, true]);
   assert.deepEqual([wet([...south, [[1, 4], [1, 6], [2, 6], [2, 4], [1, 4]]], 1.5, 5), wet([...south, [[1, 4], [1, 6], [2, 6], [2, 4], [1, 4]]], 3, 5)], [false, true]);
   assert.deepEqual(sea([], box), []);
+});
+
+test('only the team key opens a parcel', async () => {
+  const key = newKey(), [a, b, stranger] = await Promise.all([openSecret(key), openSecret(key), openSecret(newKey())]);
+  assert.ok(goodKey(key));
+  const parcel = await a.seal({ items: [{ name: 'Ana' }] });
+  assert.deepEqual(await b.open(parcel), { items: [{ name: 'Ana' }] });
+  assert.equal(await stranger.open(parcel), null);
+  parcel[parcel.length - 1] ^= 1;
+  assert.equal(await b.open(parcel), null);
+  assert.equal(await b.open(new Uint8Array(3)), null);
+  assert.equal(a.room, b.room);
+  assert.notEqual(a.room, stranger.room);
+});
+test('call signs change every hour, and clocks may be an hour apart', async () => {
+  const key = newKey(), a = await openSecret(key), t = 1.8e12, now = await a.callSigns(t), later = await a.callSigns(t + 3600000);
+  assert.notEqual(now[0], later[0]);
+  assert.ok(now.includes(later[0]) && later.includes(now[0]));
+  assert.match(now[0], /^[0-9a-f]{8}$/);
+  assert.match(await a.phoneTag('one', t), /^[0-9a-f]{4}$/);
+  assert.notEqual(await a.phoneTag('one', t), await a.phoneTag('two', t));
+  assert.notEqual(await a.phoneTag('one', t), await a.phoneTag('one', t + 3600000));
+});
+test('a key is only taken from a real invitation', () => {
+  const key = newKey();
+  assert.equal(keyFrom(inviteLink(key, 'https://said-17x.github.io/packmap/')), key);
+  for (const bad of ['https://said-17x.github.io/packmap/', 'https://x.org/#t=short', 'PM1S:abc', '']) assert.equal(keyFrom(bad), null);
+});
+test('what goes to a relay is properly signed', async () => {
+  const { secretKey, publicKey } = schnorr.keygen(), e = await parcel('locked', 'room', secretKey, 1.8e12);
+  assert.equal(e.pubkey, Buffer.from(publicKey).toString('hex'));
+  const id = createHash('sha256').update(JSON.stringify([0, e.pubkey, e.created_at, e.kind, e.tags, e.content])).digest();
+  assert.equal(e.id, id.toString('hex'));
+  assert.ok(await schnorr.verifyAsync(Buffer.from(e.sig, 'hex'), id, publicKey));
+});
+test('phones that know the same have the same fingerprint, whatever the order', () => {
+  const a = [{ id: 'aaaaaa', v: 1 }, { id: 'bbbbbb', v: 2 }];
+  assert.equal(digest(a), digest([...a].reverse()));
+  assert.notEqual(digest(a), digest([a[0], { id: 'bbbbbb', v: 3 }]));
+  assert.match(digest([]), /^[0-9a-f]{8}$/);
 });

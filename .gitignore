@@ -1,2 +1,6 @@
 node_modules/
 test-results/
+android/build/
+android/debug.keystore
+*.jks
+*.keystore
