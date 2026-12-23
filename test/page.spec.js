@@ -279,3 +279,14 @@ test('in the Android app, news hops from phone to phone by radio', async ({ phon
   await expect(ana.locator('#radio')).toHaveText('Bluetooth is off.');
   await expect(ana.locator('#radioFix')).toBeVisible();
 });
+
+test('two quick moves in a row end at the last place', async ({ phone }) => {
+  const ana = await phone('Ana');
+  await ana.click('#me');
+  await expect(pin(ana, 'You')).toBeAttached();
+  const where = () => ana.evaluate(() => JSON.parse(localStorage.getItem('packmap-team'))[0].lon);
+  await ana.context().setGeolocation({ latitude: centre.lat, longitude: centre.lon + 0.01, accuracy: 6 });
+  await ana.waitForTimeout(150);
+  await ana.context().setGeolocation({ latitude: centre.lat, longitude: centre.lon + 0.02, accuracy: 6 });
+  await expect.poll(where, { timeout: 8000 }).toBeCloseTo(centre.lon + 0.02, 5);
+});

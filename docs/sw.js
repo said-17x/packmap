@@ -1,5 +1,5 @@
 // Keeps the page on this device, so that it opens without internet.
-const CACHE = 'packmap-2';
+const CACHE = 'packmap-3';
 const FILES = ['./', 'app.js', 'state.js', 'link.js', 'places.js', 'streets.js', 'secret.js', 'relay.js', 'radio.js', 'style.css', 'icon.svg', 'manifest.webmanifest', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/qrcode.js', 'vendor/jsQR.js', 'vendor/secp256k1.js'];
 
 self.addEventListener('install', (event) => event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));

@@ -164,11 +164,13 @@ setInterval(draw, 20000);
 
 /* ---------- where I am ---------- */
 
-let watch = null, follow = false, sent = 0;
+let watch = null, follow = false, sent = 0, later;
 function place(lat, lon, acc) {
+  clearTimeout(later);
   const old = mine(), moved = !old || distance(old, { lat, lon }) > Math.max(4, Math.min(acc, 20) / 2);
   if (!moved && Date.now() - sent < 20000) return;
-  if (Date.now() - sent < 2000) return;
+  // Not too often, but never lose the last place: a phone that stops moving may not report again.
+  if (Date.now() - sent < 2000) { later = setTimeout(place, 2050 - (Date.now() - sent), lat, lon, acc); return; }
   sent = Date.now();
   change({ ...old, id: me.id, kind: 'person', name: me.name, lat, lon, acc: Math.round(acc) });
 }
